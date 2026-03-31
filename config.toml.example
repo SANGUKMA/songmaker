@@ -1,0 +1,28 @@
+# Song Maker 설정 파일
+# 이 파일을 ~/.songmaker/config.toml 에 복사한 후 값을 채우세요.
+# 또는 songmaker config 명령으로 대화형 설정이 가능합니다.
+
+[youtube]
+api_key = ""                         # Google Cloud Console에서 발급
+client_id = ""                       # OAuth 2.0 Client ID (업로드용)
+client_secret = ""                   # OAuth 2.0 Client Secret (업로드용)
+default_region = "KR"                # 트렌드 조회 지역
+
+[suno]
+api_url = "http://localhost:3000"    # suno-api 로컬 서버 주소
+cookie = ""                          # Suno 쿠키 (~7일마다 갱신 필요)
+twocaptcha_key = ""                  # 2Captcha API Key (hCaptcha 해결용)
+provider = "local"                   # "local" 또는 "sunoapi.org"
+
+[gemini]
+api_key = ""                         # Google AI Studio에서 발급
+model = "gemini-3.1-flash-image-preview"
+fallback_model = "gemini-3-pro-image-preview"
+
+[render]
+resolution = "1920x1080"
+default_fade = 2                     # 페이드인/아웃 (초)
+subtitle_font = ""                   # 빈 값이면 시스템 기본 폰트
+
+[upload]
+default_privacy = "private"          # private / unlisted / public
