@@ -1,6 +1,13 @@
-"""사용자 입력 → Suno 프롬프트 변환."""
+"""사용자 입력 → Suno 프롬프트 변환.
+
+Suno 모드 구분:
+- Simple (/api/generate): gpt_description_prompt에 설명문 → Suno가 가사+음악 자동 생성
+- Advanced (/api/custom_generate): prompt에 실제 가사, tags에 스타일, title에 제목
+"""
 
 from song_maker.models import SongRequest
+
+SUNO_MODEL = "chirp-fenix"  # Suno v5.5
 
 GENRE_TAG_MAP = {
     "발라드": "ballad, emotional, piano",
@@ -12,6 +19,11 @@ GENRE_TAG_MAP = {
     "록": "rock, guitar, band",
     "트로트": "trot, traditional korean",
     "팝": "pop, catchy, melodic",
+    "CCM": "ccm, worship, gospel, contemporary christian",
+    "찬양": "worship, praise, hymn, gospel",
+    "로파이": "lofi, chill, lo-fi beats",
+    "재즈": "jazz, smooth, swing",
+    "클래식": "classical, orchestral, symphonic",
 }
 
 MOOD_TAG_MAP = {
@@ -21,6 +33,11 @@ MOOD_TAG_MAP = {
     "에너지틱": "energetic, powerful, dynamic",
     "잔잔한": "calm, peaceful, gentle",
     "어두운": "dark, moody, intense",
+    "희망적인": "hopeful, uplifting, inspiring",
+    "경배하는": "worshipful, reverent, devotional",
+    "희망적이고 경배하는": "hopeful, uplifting, worshipful, reverent",
+    "웅장한": "grand, epic, majestic",
+    "따뜻한": "warm, comforting, tender",
 }
 
 
@@ -31,28 +48,47 @@ def _map_tags(genre: str, mood: str) -> str:
     return f"{genre_tags}, {mood_tags}"
 
 
-def build_suno_prompt(request: SongRequest) -> dict:
-    """SongRequest → Suno API 요청 바디로 변환.
-
-    키워드가 있으면 커스텀 가사 모드, 없으면 자동 가사 모드.
-    """
-    tags = _map_tags(request.genre, request.mood)
-
+def build_description_prompt(request: SongRequest) -> str:
+    """Simple 모드용 설명문 생성. Suno가 이걸 읽고 가사+음악을 자동 생성."""
+    desc = f"A {request.mood} {request.genre} song about {request.theme}"
     if request.lyrics_keywords:
-        # 모드 B: 커스텀 가사 (키워드 기반)
-        lyrics_hint = ", ".join(request.lyrics_keywords)
-        return {
-            "prompt": f"A {request.mood} {request.genre} song about {request.theme}. Keywords: {lyrics_hint}",
-            "tags": tags,
-            "title": request.theme,
-            "make_instrumental": False,
-            "wait_audio": False,
-        }
+        desc += f". Keywords: {', '.join(request.lyrics_keywords)}"
+    return desc
 
-    # 모드 A: 자동 가사
+
+def build_simple_prompt(request: SongRequest) -> dict:
+    """Simple 모드 (/api/generate) 요청 바디.
+
+    가사 키워드가 없거나 가사를 Suno에게 맡길 때 사용.
+    prompt → gpt_description_prompt로 전달됨.
+    """
     return {
-        "prompt": f"A {request.mood} {request.genre} song about {request.theme}",
-        "tags": tags,
+        "prompt": build_description_prompt(request),
         "make_instrumental": False,
         "wait_audio": False,
+        "model": SUNO_MODEL,
     }
+
+
+def build_custom_prompt(request: SongRequest, lyrics: str) -> dict:
+    """Advanced 모드 (/api/custom_generate) 요청 바디.
+
+    직접 작성한 가사를 prompt에 넣음. tags와 title로 스타일/제목 지정.
+    """
+    tags = _map_tags(request.genre, request.mood)
+    return {
+        "prompt": lyrics,
+        "tags": tags,
+        "title": request.theme,
+        "make_instrumental": False,
+        "wait_audio": False,
+        "model": SUNO_MODEL,
+    }
+
+
+def build_lyrics_prompt(request: SongRequest) -> str:
+    """Suno /api/generate_lyrics에 보낼 가사 생성 프롬프트."""
+    parts = [f"A {request.mood} {request.genre} song about {request.theme}."]
+    if request.lyrics_keywords:
+        parts.append(f"Include these themes: {', '.join(request.lyrics_keywords)}.")
+    return " ".join(parts)
